@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Camelot Maintenance Tracker — 2003 Monaco Camelot</title>
+<style>
+  :root{
+    --bg:#f5f3ef;
+    --panel:#ffffff;
+    --ink:#1f2a24;
+    --ink-soft:#5b6660;
+    --line:#e2ddd2;
+    --brand:#2f5d50;
+    --brand-dark:#20423a;
+    --brand-soft:#e7efec;
+    --ok:#2f7a4f;
+    --ok-bg:#e7f3ea;
+    --soon:#a86a13;
+    --soon-bg:#fbf0dd;
+    --overdue:#b3392c;
+    --overdue-bg:#fbe6e2;
+    --unlogged:#7a7369;
+    --unlogged-bg:#f0ede6;
+    --radius:12px;
+    --shadow:0 1px 2px rgba(20,20,10,.06), 0 4px 16px rgba(20,20,10,.05);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    line-height:1.4;
+    padding-bottom:60px;
+  }
+  header.top{
+    background:linear-gradient(135deg,var(--brand-dark),var(--brand));
+    color:#fff;
+    padding:22px 20px 60px;
+  }
+  header.top .wrap{max-width:1080px;margin:0 auto;}
+  header.top h1{margin:0 0 2px;font-size:22px;font-weight:700;letter-spacing:.2px;}
+  header.top p{margin:0;font-size:13.5px;opacity:.85;}
+  .container{max-width:1080px;margin:-38px auto 0;padding:0 16px;}
+
+  /* Dashboard */
+  .dash{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:12px;
+    margin-bottom:18px;
+  }
+  .stat{
+    background:var(--panel);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:14px 16px;
+  }
+  .stat .num{font-size:26px;font-weight:700;line-height:1;}
+  .stat .lbl{font-size:12.5px;color:var(--ink-soft);margin-top:4px;}
+  .stat.overdue .num{color:var(--overdue);}
+  .stat.soon .num{color:var(--soon);}
+  .stat.ok .num{color:var(--ok);}
+  .stat.unlogged .num{color:var(--unlogged);}
+
+  /* Odometer + controls bar */
+  .controlbar{
+    background:var(--panel);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:14px 16px;
+    margin-bottom:18px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:14px;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .odo-field{display:flex;align-items:center;gap:8px;font-size:13.5px;}
+  .odo-field label{color:var(--ink-soft);font-weight:600;}
+  .odo-field input{
+    width:110px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-size:14px;
+  }
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;}
+  button{
+    font-family:inherit;
+    cursor:pointer;
+    border:none;
+    border-radius:8px;
+    padding:8px 14px;
+    font-size:13.5px;
+    font-weight:600;
+    transition:filter .1s;
+  }
+  button:hover{filter:brightness(0.95);}
+  .btn-primary{background:var(--brand);color:#fff;}
+  .btn-secondary{background:var(--brand-soft);color:var(--brand-dark);}
+  .btn-ghost{background:transparent;color:var(--ink-soft);border:1px solid var(--line);}
+  .btn-danger{background:var(--overdue-bg);color:var(--overdue);}
+  .btn-sm{padding:5px 10px;font-size:12.5px;}
+
+  /* Search/filter */
+  .filterbar{
+    display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;
+  }
+  .filterbar input[type=text]{
+    flex:1;min-width:180px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:var(--panel);
+  }
+  select{
+    padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13.5px;background:var(--panel);color:var(--ink);
+  }
+  .chip{
+    padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--ink-soft);cursor:pointer;
+  }
+  .chip.active{background:var(--brand);color:#fff;border-color:var(--brand);}
+
+  /* Area sections */
+  .area{
+    background:var(--panel);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    margin-bottom:14px;
+    overflow:hidden;
+  }
+  .area-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 16px;cursor:pointer;user-select:none;
+  }
+  .area-head:hover{background:var(--brand-soft);}
+  .area-head .title{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;}
+  .area-head .count{font-weight:500;font-size:12.5px;color:var(--ink-soft);}
+  .area-head .chev{transition:transform .15s;color:var(--ink-soft);}
+  .area.collapsed .chev{transform:rotate(-90deg);}
+  .area.collapsed .items{display:none;}
+  .badge-row{display:flex;gap:6px;}
+  .mini-badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;}
+  .mini-badge.overdue{background:var(--overdue-bg);color:var(--overdue);}
+  .mini-badge.soon{background:var(--soon-bg);color:var(--soon);}
+
+  .items{border-top:1px solid var(--line);}
+  .item{
+    display:flex;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line);align-items:flex-start;
+  }
+  .item:last-child{border-bottom:none;}
+  .status-dot{
+    width:11px;height:11px;border-radius:50%;margin-top:5px;flex-shrink:0;
+  }
+  .status-dot.ok{background:var(--ok);}
+  .status-dot.soon{background:var(--soon);}
+  .status-dot.overdue{background:var(--overdue);}
+  .status-dot.unlogged{background:var(--unlogged);}
+  .item-body{flex:1;min-width:0;}
+  .item-name{font-weight:600;font-size:14.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .item-name .safety{color:var(--overdue);font-size:12px;font-weight:700;}
+  .item-interval{font-size:12.5px;color:var(--ink-soft);margin-top:2px;}
+  .item-status-line{font-size:12.5px;margin-top:4px;font-weight:600;}
+  .item-status-line.ok{color:var(--ok);}
+  .item-status-line.soon{color:var(--soon);}
+  .item-status-line.overdue{color:var(--overdue);}
+  .item-status-line.unlogged{color:var(--unlogged);}
+  .item-notes{font-size:12.5px;color:var(--ink-soft);margin-top:4px;font-style:italic;}
+  .item-actions{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;}
+
+  /* Modal */
+  .overlay{
+    position:fixed;inset:0;background:rgba(20,20,10,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;
+  }
+  .overlay.show{display:flex;}
+  .modal{
+    background:#fff;border-radius:14px;max-width:460px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.25);max-height:88vh;overflow-y:auto;
+  }
+  .modal h2{margin:0 0 14px;font-size:18px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:13px;font-weight:600;color:var(--ink-soft);margin-bottom:5px;}
+  .field input, .field select, .field textarea{
+    width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;
+  }
+  .field textarea{resize:vertical;min-height:56px;}
+  .field-row{display:flex;gap:10px;}
+  .field-row .field{flex:1;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+  .modal .hint{font-size:12px;color:var(--ink-soft);margin-top:-8px;margin-bottom:14px;}
+
+  footer{
+    max-width:1080px;margin:24px auto 0;padding:0 16px;font-size:12px;color:var(--ink-soft);
+  }
+  .empty-state{padding:30px 16px;text-align:center;color:var(--ink-soft);font-size:14px;}
+
+  @media (max-width:600px){
+    .item{flex-wrap:wrap;}
+    .item-actions{width:100%;justify-content:flex-start;margin-top:8px;}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <h1>🛻 Camelot Maintenance Tracker</h1>
+    <p>2003 Monaco Camelot — Class A diesel pusher · keep every system on schedule</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="dash" id="dash"></div>
+
+  <div class="controlbar">
+    <div class="odo-field">
+      <label for="odoInput">Current odometer (mi)</label>
+      <input type="number" id="odoInput" placeholder="e.g. 62500">
+    </div>
+    <div class="btnrow">
+      <button class="btn-secondary btn-sm" id="addItemBtn">+ Add item</button>
+      <button class="btn-ghost btn-sm" id="exportBtn">Export backup</button>
+      <button class="btn-ghost btn-sm" id="importBtn">Import backup</button>
+      <button class="btn-ghost btn-sm" id="printBtn">Print checklist</button>
+      <button class="btn-danger btn-sm" id="resetBtn">Reset to defaults</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json" style="display:none;">
+  </div>
+
+  <div class="filterbar">
+    <input type="text" id="searchInput" placeholder="Search maintenance items…">
+    <select id="areaFilter"><option value="">All areas</option></select>
+    <div class="chip active" data-status="">All</div>
+    <div class="chip" data-status="overdue">Overdue</div>
+    <div class="chip" data-status="soon">Due soon</div>
+    <div class="chip" data-status="unlogged">Not logged</div>
+  </div>
+
+  <div id="areaList"></div>
+
+  <footer>
+    Data is saved locally in this browser (nothing is sent anywhere). Use <strong>Export backup</strong> regularly to save a copy of your maintenance log as a file — that's your safety net if this browser's storage ever gets cleared. Suggested intervals are general guidelines for a 2003 Class A diesel pusher; always defer to your Cummins, Allison, Onan, and Monaco owner's manuals for the exact components on your coach, and to any RV-specific notes from your dealer or prior owner.
+  </footer>
+</div>
+
+<!-- Log service modal -->
+<div class="overlay" id="logOverlay">
+  <div class="modal">
+    <h2 id="logTitle">Log service</h2>
+    <div class="field">
+      <label>Date completed</label>
+      <input type="date" id="logDate">
+    </div>
+    <div class="field">
+      <label>Odometer at service (mi) — optional</label>
+      <input type="number" id="logMiles" placeholder="leave blank if not mileage-based">
+    </div>
+    <div class="field">
+      <label>Notes — optional</label>
+      <textarea id="logNotes" placeholder="parts used, shop, cost, etc."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="logCancel">Cancel</button>
+      <button class="btn-primary" id="logSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit item modal -->
+<div class="overlay" id="itemOverlay">
+  <div class="modal">
+    <h2 id="itemModalTitle">Add maintenance item</h2>
+    <div class="field">
+      <label>Item name</label>
+      <input type="text" id="itemName" placeholder="e.g. Replace cabin air filter">
+    </div>
+    <div class="field">
+      <label>Area</label>
+      <input type="text" id="itemArea" list="areaOptions" placeholder="e.g. Engine &amp; Drivetrain">
+      <datalist id="areaOptions"></datalist>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Interval (months)</label>
+        <input type="number" id="itemMonths" placeholder="e.g. 12">
+      </div>
+      <div class="field">
+        <label>Interval (miles)</label>
+        <input type="number" id="itemMiles" placeholder="e.g. 6000">
+      </div>
+    </div>
+    <div class="hint">Leave one blank if it doesn't apply. Whichever comes due first will drive the status.</div>
+    <div class="field">
+      <label><input type="checkbox" id="itemSafety" style="width:auto;margin-right:6px;">Safety-critical item</label>
+    </div>
+    <div class="field">
+      <label>Notes — optional</label>
+      <textarea id="itemNotes"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-danger" id="itemDelete" style="display:none;">Delete</button>
+      <button class="btn-ghost" id="itemCancel">Cancel</button>
+      <button class="btn-primary" id="itemSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------------------------------------------------------
+   DEFAULT MAINTENANCE SCHEDULE
+   Suggested baseline for a 2003 Class A diesel pusher
+   (Cummins engine, Allison transmission, Onan generator,
+   Roadmaster-style chassis are typical for this model/year).
+   All values are editable/deletable by the user.
+--------------------------------------------------------- */
+const DEFAULT_ITEMS = [
+  // Engine & Drivetrain
+  {area:"Engine & Drivetrain", name:"Engine oil & filter change (diesel)", months:12, miles:6000, safety:false, notes:"Sooner if driven hard or mostly short trips. Confirm oil spec in Cummins manual."},
+  {area:"Engine & Drivetrain", name:"Fuel filter / water separator replacement", months:12, miles:10000, safety:false, notes:"Drain water separator weekly when in use."},
+  {area:"Engine & Drivetrain", name:"Engine air filter inspect/replace", months:6, miles:12000, safety:false, notes:"Replace sooner if restriction gauge indicates."},
+  {area:"Engine & Drivetrain", name:"Coolant level & condition check", months:6, miles:null, safety:false, notes:"Test freeze point and coolant additive (SCA/ELC) level."},
+  {area:"Engine & Drivetrain", name:"Coolant system flush", months:24, miles:30000, safety:false, notes:"Extended-life coolant may allow longer intervals — verify with Cummins spec."},
+  {area:"Engine & Drivetrain", name:"Transmission fluid & filter (Allison)", months:24, miles:25000, safety:false, notes:"Severe-duty schedule recommended for RV use."},
+  {area:"Engine & Drivetrain", name:"Serpentine belt & hoses inspection", months:12, miles:12000, safety:false, notes:"Check for cracking, glazing, soft spots."},
+  {area:"Engine & Drivetrain", name:"Chassis lubrication (grease fittings)", months:6, miles:5000, safety:false, notes:"Steering, suspension, driveshaft U-joints."},
+
+  // Brakes & Running Gear
+  {area:"Brakes & Running Gear", name:"Brake inspection (pads/shoes/drums or discs)", months:12, miles:12000, safety:true, notes:"Air brake system typical on this chassis — include slack adjusters."},
+  {area:"Brakes & Running Gear", name:"Air brake system moisture/tank drain check", months:1, miles:null, safety:true, notes:"Check air dryer function; drain tanks if no auto-drain."},
+  {area:"Brakes & Running Gear", name:"Wheel bearing repack (if not sealed)", months:24, miles:24000, safety:true, notes:"Skip if coach has sealed/maintenance-free bearings."},
+  {area:"Brakes & Running Gear", name:"Wheel lug nut torque check", months:3, miles:null, safety:true, notes:"Always re-torque after any wheel-off service, then again after ~100 miles."},
+  {area:"Brakes & Running Gear", name:"Tire pressure check (all positions incl. spare)", months:1, miles:null, safety:true, notes:"Check cold; go by tire's actual load & PSI chart, not just sidewall max."},
+  {area:"Brakes & Running Gear", name:"Tire age/condition inspection", months:6, miles:null, safety:true, notes:"RV tires are generally replaced by age (~7 years) regardless of tread depth — check DOT date code."},
+  {area:"Brakes & Running Gear", name:"Alignment & suspension inspection", months:12, miles:12000, safety:false, notes:""},
+
+  // Generator
+  {area:"Generator (Onan)", name:"Generator oil & filter change", months:12, miles:null, safety:false, notes:"Or every ~150 run-hours, whichever comes first — check hour meter."},
+  {area:"Generator (Onan)", name:"Generator air filter inspect/replace", months:12, miles:null, safety:false, notes:"Every ~150 run-hours."},
+  {area:"Generator (Onan)", name:"Exercise generator under load", months:1, miles:null, safety:false, notes:"Run ~30 min with load monthly (year-round) to prevent wet-stacking."},
+  {area:"Generator (Onan)", name:"Generator valve adjustment / full service", months:24, miles:null, safety:false, notes:"Or ~500 run-hours — schedule with an Onan/Cummins service center."},
+
+  // Electrical & Batteries
+  {area:"Electrical & Batteries", name:"House battery water level check (if flooded lead-acid)", months:1, miles:null, safety:false, notes:"Skip if AGM/sealed."},
+  {area:"Electrical & Batteries", name:"Battery terminals clean & inspect", months:6, miles:null, safety:false, notes:"Chassis and house banks."},
+  {area:"Electrical & Batteries", name:"Battery load test / capacity check", months:12, miles:null, safety:false, notes:""},
+  {area:"Electrical & Batteries", name:"Inverter/converter connections inspection", months:12, miles:null, safety:false, notes:"Check for corrosion, loose lugs, dust buildup."},
+  {area:"Electrical & Batteries", name:"Generator/shore transfer switch test", months:6, miles:null, safety:false, notes:""},
+
+  // Propane / LP
+  {area:"Propane (LP) System", name:"LP leak test / sniff test at connections", months:6, miles:null, safety:true, notes:"Soapy water test on fittings and hoses."},
+  {area:"Propane (LP) System", name:"LP tank/cylinder visual inspection", months:12, miles:null, safety:true, notes:""},
+  {area:"Propane (LP) System", name:"LP tank recertification (ASME/DOT)", months:120, miles:null, safety:true, notes:"ASME tanks ~10 yrs, DOT cylinders ~12 yrs — check tank stamp for exact date."},
+  {area:"Propane (LP) System", name:"LP regulator inspection", months:24, miles:null, safety:true, notes:""},
+
+  // Plumbing & Water Systems
+  {area:"Plumbing & Water Systems", name:"Water heater flush & anode rod check", months:6, miles:null, safety:false, notes:"Suburban units use an anode rod; Atwood units do not."},
+  {area:"Plumbing & Water Systems", name:"Water heater pressure relief valve test", months:12, miles:null, safety:true, notes:""},
+  {area:"Plumbing & Water Systems", name:"Fresh water tank & lines sanitize", months:6, miles:null, safety:false, notes:"Also do before storage and again before first use after storage."},
+  {area:"Plumbing & Water Systems", name:"Water filter replacement", months:4, miles:null, safety:false, notes:"Adjust to actual usage/filter brand."},
+  {area:"Plumbing & Water Systems", name:"Black & gray tank deep clean/flush", months:3, miles:null, safety:false, notes:"Beyond normal post-use rinsing."},
+  {area:"Plumbing & Water Systems", name:"Water pump & fittings inspection", months:12, miles:null, safety:false, notes:"Check for leaks, listen for irregular cycling."},
+
+  // Roof, Seals & Exterior
+  {area:"Roof, Seals & Exterior", name:"Roof inspection (seams, vents, A/C mounts)", months:6, miles:null, safety:true, notes:"Do after any hail or wind event too."},
+  {area:"Roof, Seals & Exterior", name:"Re-caulk/reseal roof & body seams as needed", months:12, miles:null, safety:true, notes:"Use sealant compatible with roof material (check if fiberglass or rubber)."},
+  {area:"Roof, Seals & Exterior", name:"Window, door & marker light seal inspection", months:6, miles:null, safety:false, notes:"Water intrusion is the #1 cause of hidden RV damage."},
+  {area:"Roof, Seals & Exterior", name:"Exterior wash & wax / UV protectant", months:6, miles:null, safety:false, notes:""},
+
+  // Slide-outs & Awnings
+  {area:"Slide-outs & Awnings", name:"Slide-out seals clean & condition", months:3, miles:null, safety:false, notes:"Use manufacturer-approved rubber conditioner."},
+  {area:"Slide-outs & Awnings", name:"Slide-out mechanism lubrication", months:12, miles:null, safety:false, notes:"Gears/rails/rollers per slide type."},
+  {area:"Slide-outs & Awnings", name:"Awning inspection & clean", months:6, miles:null, safety:false, notes:"Check fabric, arms, and travel locks."},
+  {area:"Slide-outs & Awnings", name:"Entry steps & leveling jacks lubrication", months:12, miles:null, safety:false, notes:""},
+
+  // Appliances & HVAC
+  {area:"Appliances & HVAC", name:"Refrigerator cooling unit & burner inspection", months:12, miles:null, safety:true, notes:"Watch/smell for ammonia leaks (rotten-egg odor) — a fire risk if present."},
+  {area:"Appliances & HVAC", name:"Refrigerator vents & fins cleaning", months:6, miles:null, safety:false, notes:"Keeps cooling unit from overheating."},
+  {area:"Appliances & HVAC", name:"Furnace inspection & clean (pre-season)", months:12, miles:null, safety:true, notes:"Check burner, ducting, and exhaust for blockage."},
+  {area:"Appliances & HVAC", name:"A/C filter clean", months:1, miles:null, safety:false, notes:"More often with heavy use."},
+  {area:"Appliances & HVAC", name:"A/C coils & condensate inspection", months:12, miles:null, safety:false, notes:""},
+
+  // Safety Equipment
+  {area:"Safety Equipment", name:"Smoke detector test", months:1, miles:null, safety:true, notes:"Replace unit itself every ~10 years."},
+  {area:"Safety Equipment", name:"CO (carbon monoxide) detector test", months:1, miles:null, safety:true, notes:"Replace unit every ~5-7 years."},
+  {area:"Safety Equipment", name:"LP gas detector test", months:1, miles:null, safety:true, notes:"Replace unit every ~5-7 years (sensor degrades over time)."},
+  {area:"Safety Equipment", name:"Fire extinguisher inspection (gauge/pin/seal)", months:1, miles:null, safety:true, notes:"Professional recharge/service annually."},
+  {area:"Safety Equipment", name:"Emergency exit window/egress check", months:6, miles:null, safety:true, notes:"Make sure it still opens freely and everyone knows its location."},
+];
+
+/* ---------------------------------------------------------
+   STORAGE
+--------------------------------------------------------- */
+const STORAGE_KEY = "camelot_maintenance_v1";
+const ODO_KEY = "camelot_maintenance_odo_v1";
+
+function uid(){ return 'i' + Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
+
+function loadData(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){ console.warn("Could not load saved data, starting fresh.", e); }
+  // seed with defaults
+  return DEFAULT_ITEMS.map(d => ({
+    id: uid(),
+    area: d.area,
+    name: d.name,
+    months: d.months,
+    miles: d.miles,
+    safety: !!d.safety,
+    notes: d.notes || "",
+    lastDate: null,
+    lastMiles: null,
+    history: []
+  }));
+}
+
+function saveData(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+}
+
+let state = {
+  items: loadData(),
+  odometer: Number(localStorage.getItem(ODO_KEY)) || null,
+  search: "",
+  areaFilter: "",
+  statusFilter: ""
+};
+
+/* ---------------------------------------------------------
+   DUE-STATUS LOGIC
+--------------------------------------------------------- */
+const DAY = 24*60*60*1000;
+const SOON_DAYS = 30;
+const SOON_MILES = 500;
+
+function addMonths(dateStr, months){
+  const d = new Date(dateStr + "T00:00:00");
+  d.setMonth(d.getMonth() + months);
+  return d;
+}
+
+function computeStatus(item){
+  const hasDate = item.months && item.lastDate;
+  const hasMiles = item.miles && item.lastMiles != null && state.odometer != null;
+
+  if(!hasDate && !hasMiles){
+    return { status:"unlogged", label: "Not logged yet", detail: intervalLabel(item) };
+  }
+
+  let dueByDate = null, daysLeft = null;
+  if(hasDate){
+    dueByDate = addMonths(item.lastDate, item.months);
+    daysLeft = Math.round((dueByDate - new Date()) / DAY);
+  }
+
+  let dueByMiles = null, milesLeft = null;
+  if(hasMiles){
+    dueByMiles = item.lastMiles + item.miles;
+    milesLeft = dueByMiles - state.odometer;
+  }
+
+  // pick the more urgent of the two paths that are available
+  let candidates = [];
+  if(hasDate) candidates.push({type:"date", left:daysLeft, due:dueByDate});
+  if(hasMiles) candidates.push({type:"miles", left:milesLeft, due:dueByMiles});
+
+  candidates.sort((a,b) => {
+    const na = a.type==="date" ? a.left : a.left/ (SOON_MILES/SOON_DAYS); // normalize roughly
+    const nb = b.type==="date" ? b.left : b.left/ (SOON_MILES/SOON_DAYS);
+    return na - nb;
+  });
+  const primary = candidates[0];
+
+  let status;
+  if(primary.type === "date"){
+    if(primary.left <= 0) status = "overdue";
+    else if(primary.left <= SOON_DAYS) status = "soon";
+    else status = "ok";
+  } else {
+    if(primary.left <= 0) status = "overdue";
+    else if(primary.left <= SOON_MILES) status = "soon";
+    else status = "ok";
+  }
+
+  // if either path is overdue, mark overdue overall
+  const anyOverdue = candidates.some(c => c.left <= 0);
+  if(anyOverdue) status = "overdue";
+  else {
+    const anySoon = candidates.some(c => (c.type==="date" ? c.left <= SOON_DAYS : c.left <= SOON_MILES));
+    if(anySoon) status = "soon";
+  }
+
+  let parts = [];
+  if(hasDate){
+    const dstr = dueByDate.toLocaleDateString(undefined, {year:'numeric',month:'short',day:'numeric'});
+    parts.push(`Due ${dstr}` + (daysLeft<0 ? ` (${Math.abs(daysLeft)}d overdue)` : daysLeft===0 ? " (today)" : ` (${daysLeft}d left)`));
+  }
+  if(hasMiles){
+    parts.push(`Due at ${dueByMiles.toLocaleString()} mi` + (milesLeft<0 ? ` (${Math.abs(Math.round(milesLeft)).toLocaleString()} mi overdue)` : ` (${Math.round(milesLeft).toLocaleString()} mi left)`));
+  }
+
+  return { status, label: parts.join(" · "), detail: intervalLabel(item) };
+}
+
+function intervalLabel(item){
+  let parts = [];
+  if(item.months) parts.push(`every ${item.months} mo`);
+  if(item.miles) parts.push(`every ${item.miles.toLocaleString()} mi`);
+  return parts.length ? parts.join(" / ") : "as needed";
+}
+
+/* ---------------------------------------------------------
+   RENDERING
+--------------------------------------------------------- */
+const areaListEl = document.getElementById('areaList');
+const dashEl = document.getElementById('dash');
+const areaFilterEl = document.getElementById('areaFilter');
+const areaOptionsEl = document.getElementById('areaOptions');
+
+let collapsedAreas = new Set();
+
+function getAreas(){
+  const set = [];
+  state.items.forEach(i => { if(!set.includes(i.area)) set.push(i.area); });
+  return set;
+}
+
+function render(){
+  document.getElementById('odoInput').value = state.odometer || "";
+
+  // populate area filter + datalist
+  const areas = getAreas();
+  areaFilterEl.innerHTML = '<option value="">All areas</option>' + areas.map(a=>`<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+  areaFilterEl.value = state.areaFilter;
+  areaOptionsEl.innerHTML = areas.map(a=>`<option value="${escapeHtml(a)}">`).join('');
+
+  // compute statuses
+  const withStatus = state.items.map(item => ({item, s: computeStatus(item)}));
+
+  // dashboard counts
+  const counts = {overdue:0, soon:0, ok:0, unlogged:0};
+  withStatus.forEach(x => counts[x.s.status]++);
+  dashEl.innerHTML = `
+    <div class="stat overdue"><div class="num">${counts.overdue}</div><div class="lbl">Overdue</div></div>
+    <div class="stat soon"><div class="num">${counts.soon}</div><div class="lbl">Due soon (30d/500mi)</div></div>
+    <div class="stat ok"><div class="num">${counts.ok}</div><div class="lbl">On track</div></div>
+    <div class="stat unlogged"><div class="num">${counts.unlogged}</div><div class="lbl">Not logged yet</div></div>
+  `;
+
+  // filter
+  const q = state.search.trim().toLowerCase();
+  const filtered = withStatus.filter(x => {
+    if(state.areaFilter && x.item.area !== state.areaFilter) return false;
+    if(state.statusFilter && x.s.status !== state.statusFilter) return false;
+    if(q && !(x.item.name.toLowerCase().includes(q) || x.item.notes.toLowerCase().includes(q))) return false;
+    return true;
+  });
+
+  if(filtered.length === 0){
+    areaListEl.innerHTML = `<div class="empty-state">No maintenance items match your filters.</div>`;
+    return;
+  }
+
+  // group by area, preserving area order
+  const grouped = {};
+  areas.forEach(a => grouped[a] = []);
+  filtered.forEach(x => { (grouped[x.item.area] = grouped[x.item.area] || []).push(x); });
+
+  let html = '';
+  areas.forEach(area => {
+    const list = grouped[area];
+    if(!list || list.length === 0) return;
+    const areaOverdue = list.filter(x=>x.s.status==='overdue').length;
+    const areaSoon = list.filter(x=>x.s.status==='soon').length;
+    const isCollapsed = collapsedAreas.has(area);
+    html += `<div class="area ${isCollapsed?'collapsed':''}" data-area="${escapeHtml(area)}">
+      <div class="area-head" data-toggle="${escapeHtml(area)}">
+        <div class="title"><span class="chev">▾</span> ${escapeHtml(area)} <span class="count">(${list.length})</span></div>
+        <div class="badge-row">
+          ${areaOverdue ? `<span class="mini-badge overdue">${areaOverdue} overdue</span>` : ''}
+          ${areaSoon ? `<span class="mini-badge soon">${areaSoon} soon</span>` : ''}
+        </div>
+      </div>
+      <div class="items">
+        ${list.map(x => itemRow(x.item, x.s)).join('')}
+      </div>
+    </div>`;
+  });
+  areaListEl.innerHTML = html;
+}
+
+function itemRow(item, s){
+  return `<div class="item" data-id="${item.id}">
+    <div class="status-dot ${s.status}"></div>
+    <div class="item-body">
+      <div class="item-name">${escapeHtml(item.name)} ${item.safety ? '<span class="safety">⚠ SAFETY</span>' : ''}</div>
+      <div class="item-interval">${s.detail}${item.lastDate ? ` · last done ${item.lastDate}` + (item.lastMiles!=null ? ` at ${item.lastMiles.toLocaleString()} mi` : '') : ''}</div>
+      <div class="item-status-line ${s.status}">${s.label}</div>
+      ${item.notes ? `<div class="item-notes">${escapeHtml(item.notes)}</div>` : ''}
+    </div>
+    <div class="item-actions">
+      <button class="btn-primary btn-sm" data-log="${item.id}">Log done</button>
+      <button class="btn-ghost btn-sm" data-edit="${item.id}">Edit</button>
+    </div>
+  </div>`;
+}
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+/* ---------------------------------------------------------
+   EVENTS
+--------------------------------------------------------- */
+document.getElementById('odoInput').addEventListener('change', e => {
+  const v = e.target.value ? Number(e.target.value) : null;
+  state.odometer = v;
+  localStorage.setItem(ODO_KEY, v || "");
+  render();
+});
+
+document.getElementById('searchInput').addEventListener('input', e => {
+  state.search = e.target.value;
+  render();
+});
+areaFilterEl.addEventListener('change', e => { state.areaFilter = e.target.value; render(); });
+
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    state.statusFilter = chip.dataset.status;
+    render();
+  });
+});
+
+areaListEl.addEventListener('click', e => {
+  const toggle = e.target.closest('[data-toggle]');
+  if(toggle){
+    const area = toggle.dataset.toggle;
+    if(collapsedAreas.has(area)) collapsedAreas.delete(area); else collapsedAreas.add(area);
+    render();
+    return;
+  }
+  const logBtn = e.target.closest('[data-log]');
+  if(logBtn){ openLogModal(logBtn.dataset.log); return; }
+  const editBtn = e.target.closest('[data-edit]');
+  if(editBtn){ openItemModal(editBtn.dataset.edit); return; }
+});
+
+/* ---- Log service modal ---- */
+const logOverlay = document.getElementById('logOverlay');
+let logItemId = null;
+
+function openLogModal(id){
+  logItemId = id;
+  const item = state.items.find(i=>i.id===id);
+  document.getElementById('logTitle').textContent = `Log service — ${item.name}`;
+  document.getElementById('logDate').value = new Date().toISOString().slice(0,10);
+  document.getElementById('logMiles').value = state.odometer || "";
+  document.getElementById('logNotes').value = "";
+  logOverlay.classList.add('show');
+}
+document.getElementById('logCancel').addEventListener('click', ()=> logOverlay.classList.remove('show'));
+logOverlay.addEventListener('click', e => { if(e.target === logOverlay) logOverlay.classList.remove('show'); });
+
+document.getElementById('logSave').addEventListener('click', () => {
+  const item = state.items.find(i=>i.id===logItemId);
+  const date = document.getElementById('logDate').value;
+  const miles = document.getElementById('logMiles').value;
+  const notes = document.getElementById('logNotes').value;
+  if(!date){ alert('Please pick a date.'); return; }
+  item.lastDate = date;
+  item.lastMiles = miles ? Number(miles) : item.lastMiles;
+  item.history = item.history || [];
+  item.history.unshift({date, miles: miles?Number(miles):null, notes});
+  if(miles){
+    state.odometer = Math.max(state.odometer||0, Number(miles));
+    localStorage.setItem(ODO_KEY, state.odometer);
+  }
+  saveData();
+  logOverlay.classList.remove('show');
+  render();
+});
+
+/* ---- Add/Edit item modal ---- */
+const itemOverlay = document.getElementById('itemOverlay');
+let editingItemId = null;
+
+function openItemModal(id){
+  editingItemId = id || null;
+  const item = id ? state.items.find(i=>i.id===id) : null;
+  document.getElementById('itemModalTitle').textContent = item ? 'Edit maintenance item' : 'Add maintenance item';
+  document.getElementById('itemName').value = item ? item.name : '';
+  document.getElementById('itemArea').value = item ? item.area : (state.areaFilter || '');
+  document.getElementById('itemMonths').value = item && item.months ? item.months : '';
+  document.getElementById('itemMiles').value = item && item.miles ? item.miles : '';
+  document.getElementById('itemSafety').checked = item ? !!item.safety : false;
+  document.getElementById('itemNotes').value = item ? item.notes : '';
+  document.getElementById('itemDelete').style.display = item ? 'inline-block' : 'none';
+  itemOverlay.classList.add('show');
+}
+document.getElementById('addItemBtn').addEventListener('click', ()=> openItemModal(null));
+document.getElementById('itemCancel').addEventListener('click', ()=> itemOverlay.classList.remove('show'));
+itemOverlay.addEventListener('click', e => { if(e.target === itemOverlay) itemOverlay.classList.remove('show'); });
+
+document.getElementById('itemSave').addEventListener('click', () => {
+  const name = document.getElementById('itemName').value.trim();
+  const area = document.getElementById('itemArea').value.trim();
+  if(!name || !area){ alert('Please fill in item name and area.'); return; }
+  const months = document.getElementById('itemMonths').value ? Number(document.getElementById('itemMonths').value) : null;
+  const miles = document.getElementById('itemMiles').value ? Number(document.getElementById('itemMiles').value) : null;
+  const safety = document.getElementById('itemSafety').checked;
+  const notes = document.getElementById('itemNotes').value.trim();
+
+  if(editingItemId){
+    const item = state.items.find(i=>i.id===editingItemId);
+    Object.assign(item, {name, area, months, miles, safety, notes});
+  } else {
+    state.items.push({ id: uid(), area, name, months, miles, safety, notes, lastDate:null, lastMiles:null, history:[] });
+  }
+  saveData();
+  itemOverlay.classList.remove('show');
+  render();
+});
+
+document.getElementById('itemDelete').addEventListener('click', () => {
+  if(!confirm('Delete this maintenance item? This cannot be undone.')) return;
+  state.items = state.items.filter(i => i.id !== editingItemId);
+  saveData();
+  itemOverlay.classList.remove('show');
+  render();
+});
+
+/* ---- Export / Import / Reset ---- */
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const payload = { exportedAt: new Date().toISOString(), odometer: state.odometer, items: state.items };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `camelot-maintenance-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
+document.getElementById('importFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try{
+      const data = JSON.parse(evt.target.result);
+      if(!Array.isArray(data.items)) throw new Error('Invalid file format');
+      if(!confirm(`Import ${data.items.length} items? This will replace your current data.`)) return;
+      state.items = data.items;
+      state.odometer = data.odometer || state.odometer;
+      saveData();
+      localStorage.setItem(ODO_KEY, state.odometer || "");
+      render();
+      alert('Import complete.');
+    }catch(err){
+      alert('Could not read that file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if(!confirm('Reset to the default suggested schedule? This will erase all logged service history and custom items you added.')) return;
+  state.items = DEFAULT_ITEMS.map(d => ({
+    id: uid(), area:d.area, name:d.name, months:d.months, miles:d.miles,
+    safety: !!d.safety, notes: d.notes || "", lastDate:null, lastMiles:null, history:[]
+  }));
+  saveData();
+  render();
+});
+
+document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+/* ---------------------------------------------------------
+   INIT
+--------------------------------------------------------- */
+saveData(); // ensure defaults are persisted on first load
+render();
+</script>
+</body>
+</html>
